@@ -2,7 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6fc38a">
 <title>ACNH Wahrscheinlichkeiten – Fische, Insekten, Tauchtiere</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🐟%3C/text%3E%3C/svg%3E">
 <style>
@@ -135,6 +136,76 @@ dialog::backdrop{background:rgba(40,60,40,.45); backdrop-filter:blur(2px)}
   .lbl{min-width:100%}
   .tablewrap{max-height:none}
 }
+
+.inl{min-width:auto; margin-left:10px}
+/* ---------- Smartphone ---------- */
+.mm{display:none}
+#ftoggle{display:none}
+.quick{margin-bottom:12px}
+@media (max-width:700px){
+  header{padding:18px 14px 56px; border-radius:0 0 28px 28px}
+  header h1{font-size:1.45rem}
+  header p{font-size:.9rem}
+  main{padding:0 10px; margin-top:-38px}
+  .tabs{gap:6px}
+  .tab{min-width:0; padding:8px 6px; font-size:.9rem; border-radius:14px}
+  .tab small{font-size:.68rem}
+  .card{padding:12px}
+  .quick .lbl{display:none}
+  input[type=search],input[type=date],select{font-size:16px; padding:10px 12px; min-height:44px}
+  input[type=search]{min-width:0}
+  #sortsel{flex:1}
+  #ftoggle{display:block; width:100%; margin-top:2px; padding:11px 14px; min-height:44px; text-align:center}
+  #more{display:none; margin-top:14px}
+  #more.open{display:block}
+  .chip{padding:9px 13px; font-size:.92rem; min-height:40px}
+  .seg button{padding:10px 14px; min-height:44px}
+  #months{display:grid; grid-template-columns:repeat(6,1fr); width:100%}
+  #months .chip{padding:9px 0; text-align:center}
+  .lbl,.inl{min-width:100%; margin-left:0; margin-bottom:-4px}
+  .checks{flex-direction:column; gap:10px}
+  .checks input{width:22px; height:22px}
+  .checks label{min-height:32px}
+  .note{max-height:3.6em; overflow:hidden; position:relative; cursor:pointer; font-size:.82rem; padding-right:64px}
+  .note.open{max-height:none}
+  .note::after{content:'mehr ▾'; position:absolute; right:10px; bottom:7px; font-weight:800; color:#9a7b12}
+  .note.open::after{content:'weniger ▴'; position:static; display:block; text-align:right; margin-top:4px}
+  .summary{flex-direction:column; align-items:flex-start}
+  .legend i{width:110px}
+
+  /* Karten statt Tabelle */
+  .tablewrap{max-height:none; overflow:visible; background:transparent; box-shadow:none; border:0; border-radius:0}
+  .tablewrap table,.tablewrap tbody,.tablewrap tr,.tablewrap td{display:block}
+  .tablewrap table{min-width:0}
+  .tablewrap thead,.tablewrap tfoot{display:none}
+  .tablewrap tbody tr{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; background:var(--card); border:2px solid #fff; border-radius:16px; box-shadow:var(--shadow); margin-bottom:10px; padding:12px}
+  .tablewrap tbody tr:hover td{background:transparent}
+  .tablewrap td{border:0; padding:0; text-align:left}
+  .tablewrap td.name{flex:1 1 100%; min-width:0; padding:0}
+  .tablewrap td.na{display:none}
+  .tablewrap td[data-label]{display:inline-flex; align-items:center; gap:6px}
+  .tablewrap td[data-label]::before{content:attr(data-label); font-size:.78rem; font-weight:800; color:var(--muted)}
+  .tablewrap td.meta{display:none}
+  .fn .mm{display:block; font-size:.8rem; color:var(--ink); margin-top:2px}
+  .pct{min-width:60px; padding:8px 10px; font-size:1rem}
+  .tablewrap table.dense .pct{min-width:54px; padding:8px; font-size:.95rem}
+  .tablewrap table.dense td{padding:0}
+  .fn img,.fn .em{width:52px; height:52px}
+  .empty{padding:32px 14px}
+
+  /* Detailansicht als Bottom-Sheet */
+  dialog{max-width:100vw; width:100vw; margin:auto 0 0 0; border-radius:22px 22px 0 0; max-height:92vh}
+  .dh{padding:14px 16px; gap:12px}
+  .dh img,.dh .em{width:64px; height:64px}
+  .dh h2{font-size:1.2rem}
+  .db{padding:10px 14px 28px; max-height:calc(92vh - 120px)}
+  .hm{min-width:0; border-spacing:2px}
+  .hm th{font-size:.58rem; padding:1px}
+  .hm th.rl{font-size:.6rem; padding-right:3px; line-height:1.15; white-space:normal; width:46px}
+  .hm td{font-size:.58rem; padding:7px 0; border-radius:5px}
+  .x{width:44px; height:44px; flex:none}
+  footer{padding:0 14px 28px}
+}
 </style>
 </head>
 <body>
@@ -146,19 +217,35 @@ dialog::backdrop{background:rgba(40,60,40,.45); backdrop-filter:blur(2px)}
 <main>
   <div class="tabs" id="tabs" role="tablist" aria-label="Kategorie"></div>
   <section class="card" aria-label="Filter">
+    <div class="row quick">
+      <span class="lbl">Suche</span>
+      <input type="search" id="q" class="grow" placeholder="Name suchen … (deutsch oder englisch)" autocomplete="off">
+      <select id="sortsel" aria-label="Sortierung">
+        <option value="prob:desc">Wahrscheinlichkeit ↓</option>
+        <option value="prob:asc">Wahrscheinlichkeit ↑</option>
+        <option value="name:asc">Name A–Z</option>
+        <option value="name:desc">Name Z–A</option>
+        <option value="price:desc">Preis ↓</option>
+        <option value="price:asc">Preis ↑</option>
+        <option value="size:desc">Größe ↓</option>
+        <option value="size:asc">Größe ↑</option>
+      </select>
+    </div>
+    <button class="chip action" id="ftoggle" aria-expanded="false" aria-controls="more">⚙️ Datum, Zeit &amp; Filter</button>
+    <div id="more">
     <div class="row" style="margin-bottom:12px">
       <span class="lbl">Halbkugel</span>
       <div class="seg" id="hemi" role="group" aria-label="Halbkugel">
         <button data-h="N" aria-pressed="true">🧭 Nord</button>
         <button data-h="S" aria-pressed="false">🦘 Süd</button>
       </div>
-      <span class="lbl" style="min-width:auto;margin-left:10px">Ort</span>
+      <span class="lbl inl">Ort</span>
       <div class="seg" id="place" role="group" aria-label="Ort">
         <button data-p="main" aria-pressed="true">🏝️ Hauptinsel</button>
         <button data-p="tour" aria-pressed="false">✈️ Meileninsel</button>
       </div>
       <select id="island" hidden aria-label="Meileninsel-Typ"></select>
-      <span class="lbl" style="min-width:auto;margin-left:10px">Datum</span>
+      <span class="lbl inl">Datum</span>
       <input type="date" id="date" aria-label="Datum">
       <button class="chip action" id="today" title="Heutiges Datum und aktuelle Uhrzeit">📅 Heute / Jetzt</button>
     </div>
@@ -184,25 +271,12 @@ dialog::backdrop{background:rgba(40,60,40,.45); backdrop-filter:blur(2px)}
       <div class="chips" id="locs" role="group" aria-label="Fundort-Filter"></div>
     </div>
 
-    <div class="row">
-      <span class="lbl">Suche</span>
-      <input type="search" id="q" class="grow" placeholder="Name suchen … (deutsch oder englisch)" autocomplete="off">
-      <select id="sortsel" aria-label="Sortierung">
-        <option value="prob:desc">Wahrscheinlichkeit ↓</option>
-        <option value="prob:asc">Wahrscheinlichkeit ↑</option>
-        <option value="name:asc">Name A–Z</option>
-        <option value="name:desc">Name Z–A</option>
-        <option value="price:desc">Preis ↓</option>
-        <option value="price:asc">Preis ↑</option>
-        <option value="size:desc">Größe ↓</option>
-        <option value="size:asc">Größe ↑</option>
-      </select>
-    </div>
     <div class="checks" style="margin-top:12px">
       <label><input type="checkbox" id="unavail"> Auch aktuell nicht verfügbare Einträge zeigen</label>
       <label id="normlbl"><input type="checkbox" id="norm" checked> Pro Fundort auf 100 % umrechnen</label>
       <label id="rainlbl"><input type="checkbox" id="rain"> 🌧️ Es regnet</label>
       <label id="trashlbl"><input type="checkbox" id="trash"> Müll zeigen (Dose, Stiefel, Reifen, Stein)</label>
+    </div>
     </div>
   </section>
 
@@ -282,7 +356,7 @@ const CATS = {
     note:'Rohwerte aus der Spieltabelle: Die Tabellen „Fluss“ (inkl. Klippe, Mündung, Teich) und „Meer“ (inkl. Steg) ergeben je Zeitfenster zusammen 100 %. Die Werte gelten also für alle Fundorte der Tabelle zusammen, nicht für einen einzelnen Ort.',
     noteNorm:'<b>Pro Fundort auf 100 % umgerechnet:</b> Jede Spalte zeigt, wie wahrscheinlich ein Fisch unter allen Fischen ist, die dort gerade vorkommen können. <i>Annahme:</i> Klippe und Mündung enthalten zusätzlich die Fluss-Fische, der Steg zusätzlich die Meer-Fische; der Teich nur Teich-Fische. Müll ist nicht eingerechnet (außer „Müll zeigen“ ist aktiv). Der Quastenflosser zählt nur, wenn „Es regnet“ aktiv ist.',
     foot:'Meileninseln: Einschränkungen nach <a href="https://wuffs.org/acnh/mysterytour.html" target="_blank" rel="noopener">Ninjis Mystery Tour Islands Guide</a>. Wahrscheinlichkeiten: Spawn-Raten-Tabelle (Excel), identisch mit <code>FishAppear*Param</code> aus <a href="https://wuffs.org/acnh/bcsv_120/json/" target="_blank" rel="noopener">wuffs.org</a> (Spielversion 1.2.0).',
-    search:'Fisch suchen … (deutsch oder englisch)',
+    search:'Fisch suchen …',
   },
   bugs: {
     tab:'🦋 Insekten', data:DATA.bugs, slots:BUG_SLOTS, pct:false, stops:WGT_STOPS, word:'Insekt',
@@ -301,7 +375,7 @@ const CATS = {
     ],
     note:'⚠️ <b>Keine Prozentwerte:</b> Bei Insekten enthalten die Spieldaten nur relative Spawn-<b>Gewichte</b> (z. B. 5, 20, 60). Je höher, desto häufiger im Vergleich zu anderen Insekten – die Summe pro Zeitfenster ist nicht 100. Wie viel Prozent daraus werden, hängt vom Spawn-Ort ab und lässt sich aus den Daten nicht sicher berechnen.',
     foot:'Insekten-Gewichte: <code>InsectAppearParam</code> aus <a href="https://wuffs.org/acnh/bcsv_160/json/" target="_blank" rel="noopener">wuffs.org</a>; die sechs Tageszeit-Blöcke (23–4, 4–8, 8–16, 16–17, 17–19, 19–23 Uhr) habe ich aus den Zeiten des Norviah-Datensatzes abgeleitet.',
-    search:'Insekt suchen … (deutsch oder englisch)',
+    search:'Insekt suchen …',
   },
   sea: {
     tab:'🤿 Tauchtiere', data:DATA.sea, slots:FISH_SLOTS, pct:true, stops:PCT_STOPS, word:'Tauchtier',
@@ -313,7 +387,7 @@ const CATS = {
     ],
     note:'Die Werte ergeben je Zeitfenster 99 % – das übrige 1 % ist die Perle, die ich hier nicht aufführe. Datenstand 1.6; einen zusätzlichen „Erntefest“-Block der Spieldaten habe ich weggelassen.',
     foot:'Wahrscheinlichkeiten: <code>SeafoodAppearParam</code> aus <a href="https://wuffs.org/acnh/bcsv_160/json/" target="_blank" rel="noopener">wuffs.org</a> (Spielversion 1.6.0).',
-    search:'Tauchtier suchen … (deutsch oder englisch)',
+    search:'Tauchtier suchen …',
   },
 };
 
@@ -607,17 +681,17 @@ function render(){
   $('body').innerHTML = rows.map(r=>{
     const f=r.f;
     const tds = vc.map(col=>{
-      if (!(col.k in r.cells)) return `<td><span class="no">·</span></td>`;
+      if (!(col.k in r.cells)) return `<td class="na"><span class="no">·</span></td>`;
       const v = r.cells[col.k];
       const mark = (f.rain || f.weather==='nur bei Regen') ? '<span class="rain" title="nur bei Regen">🌧️</span>' : '';
-      if (v<=0) return `<td><span class="pct zero" title="${f.rain||f.weather==='nur bei Regen' ? 'Nur bei Regen – „Es regnet“ aktivieren' : f.weather==='nicht bei Regen' ? 'Kommt bei Regen nicht vor' : 'Aktuell nicht verfügbar'}">–</span>${mark}</td>`;
-      return `<td><span class="pct" style="background:${heat(v,c.stops)}" title="${esc(tipFor(v,f))}">${fmtVal(v)}</span>${mark}</td>`;
+      if (v<=0) return `<td data-label="${col.e} ${col.n}"><span class="pct zero" title="${f.rain||f.weather==='nur bei Regen' ? 'Nur bei Regen – „Es regnet“ aktivieren' : f.weather==='nicht bei Regen' ? 'Kommt bei Regen nicht vor' : 'Aktuell nicht verfügbar'}">–</span>${mark}</td>`;
+      return `<td data-label="${col.e} ${col.n}"><span class="pct" style="background:${heat(v,c.stops)}" title="${esc(tipFor(v,f))}">${fmtVal(v)}</span>${mark}</td>`;
     }).join('');
     const sub = S.cat==='bugs' ? `${esc(titleEn(f.en))}` : esc(titleEn(f.en));
     return `<tr class="${r.best>0?'':'off'}" data-id="${f.id}" tabindex="0">
-      <td class="name"><div class="fn">${imgOf(f)}<div><b>${esc(f.de)}</b><span>${sub}</span></div></div></td>
+      <td class="name"><div class="fn">${imgOf(f)}<div><b>${esc(f.de)}</b><span>${sub}</span><span class="mm">${esc(c.meta.map(m=>m.get(f)).filter(Boolean).join(' · '))}</span></div></div></td>
       ${tds}
-      ${c.meta.map(m=>`<td class="meta">${esc(m.get(f))}</td>`).join('')}
+      ${c.meta.map(m=>`<td class="meta" data-label="${m.n}:">${esc(m.get(f))}</td>`).join('')}
     </tr>`;
   }).join('');
   if (c.pct){
@@ -707,6 +781,12 @@ $('place').addEventListener('click', e=>{
   headSig = ''; buildLocs(); setNote(); render();
 });
 $('island').onchange = e=>{ S.island = e.target.value; setNote(); render(); };
+$('ftoggle').onclick = ()=>{
+  const o = $('more').classList.toggle('open');
+  $('ftoggle').setAttribute('aria-expanded', o);
+  $('ftoggle').textContent = o ? '✕ Filter schließen' : '⚙️ Datum, Zeit & Filter';
+};
+$('note').addEventListener('click', ()=>$('note').classList.toggle('open'));
 $('rain').onchange = e=>{ S.rain = e.target.checked; render(); };
 $('sizes').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const z=b.dataset.z; S.sizes.has(z)?S.sizes.delete(z):S.sizes.add(z); setNote(); render(); });
 $('norm').onchange = e=>{ S.norm = e.target.checked; localStorage.setItem('acnh-norm', S.norm?'1':'0'); setNote(); render(); };
