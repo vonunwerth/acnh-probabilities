@@ -106,6 +106,7 @@ td.name{text-align:left; padding-left:12px; min-width:215px}
 td.meta{font-size:.85rem; white-space:nowrap}
 tfoot td{position:sticky; bottom:0; z-index:2; background:#f0e9c7; font-size:.78rem; font-weight:800; color:#5e5832; padding:8px 4px; border-top:2px solid #e2d9aa; white-space:nowrap}
 tfoot td.sumlbl{text-align:left; padding-left:16px; font-weight:700}
+tfoot .trs{display:block; font-weight:500; font-size:.72rem; color:var(--muted); margin-top:2px}
 ul.seas{list-style:none; padding:0; margin:10px auto; max-width:520px; text-align:left; font-size:.9rem}
 ul.seas li{padding:3px 0; border-bottom:1px dashed var(--line)}
 .empty{padding:48px 20px; text-align:center; color:var(--muted)}
@@ -377,7 +378,7 @@ const CATS = {
       {k:'price', n:'Preis', get:f=>f.sell!=null?fmtNum(f.sell)+' ✦':'', rank:f=>f.sell ?? -1},
     ],
     note:'Rohwerte aus der Spieltabelle: Die Tabellen „Fluss“ (inkl. Klippe, Mündung, Teich) und „Meer“ (inkl. Steg) ergeben je Zeitfenster zusammen 100 %. Die Werte gelten also für alle Fundorte der Tabelle zusammen, nicht für einen einzelnen Ort.',
-    noteNorm:'<b>Pro Fundort auf 100 % umgerechnet:</b> Jede Spalte zeigt, wie wahrscheinlich ein Fisch unter allen Fischen ist, die dort gerade vorkommen können. <i>Annahme:</i> Klippe und Mündung enthalten zusätzlich die Fluss-Fische, der Steg zusätzlich die Meer-Fische; der Teich nur Teich-Fische. Müll ist nicht eingerechnet (außer „Müll zeigen“ ist aktiv). Der Quastenflosser zählt nur, wenn „Es regnet“ aktiv ist.',
+    noteNorm:'<b>Pro Fundort auf 100 % umgerechnet:</b> Jede Spalte zeigt, wie wahrscheinlich ein Fisch unter allen Fischen ist, die dort gerade vorkommen können. <i>Annahme:</i> Klippe und Mündung enthalten zusätzlich die Fluss-Fische, der Steg zusätzlich die Meer-Fische; der Teich nur Teich-Fische. Müll (Dose, Stiefel, Reifen, Stein) kann im Spiel überall mitgefangen werden und ist deshalb immer eingerechnet; ohne „Müll zeigen“ fehlen nur seine Zeilen, die Summe liegt dann unter 100 %. Der Quastenflosser zählt nur, wenn „Es regnet“ aktiv ist (bei Schnee zählt es nicht: etwa 15.11.–24.2. Nordhalbkugel bzw. 26.5.–24.8. Südhalbkugel schneit es statt zu regnen).',
     foot:'Meileninseln: Einschränkungen nach <a href="https://wuffs.org/acnh/mysterytour.html" target="_blank" rel="noopener">Ninjis Mystery Tour Islands Guide</a>. Wahrscheinlichkeiten: Spawn-Raten-Tabelle (Excel), identisch mit <code>FishAppear*Param</code> aus <a href="https://wuffs.org/acnh/bcsv_120/json/" target="_blank" rel="noopener">wuffs.org</a> (Spielversion 1.2.0).',
     search:'Fisch suchen …',
   },
@@ -519,7 +520,7 @@ function cellsOf(f){
     return out;
   }
   const [home, cell] = Object.entries(f.cells)[0];
-  for (const [k,locs] of Object.entries(POOL)) if (locs.includes(home) && !(f.rain && k==='steg')) out[k] = cell;
+  for (const [k,locs] of Object.entries(POOL)) if (locs.includes(home)) out[k] = cell;
   return out;
 }
 const totCache = {};
@@ -529,7 +530,7 @@ function colTotals(k, rain=S.rain, sizes=S.sizes){
   if (totCache[key]) return totCache[key];
   const h = S.hemi==='N'?0:1, t = new Array(cat().slots.length*12).fill(0);
   for (const f of cat().data){
-    if ((f.trash && !showTrash()) || !isAvail(f, rain) || !sizeOk(f, sizes) || !islandOk(f)) continue;
+    if (!isAvail(f, rain) || !sizeOk(f, sizes) || !islandOk(f)) continue;   // Muell zaehlt immer mit (kommt im Spiel immer vor), auch wenn die Zeilen ausgeblendet sind
     const c = cellsOf(f)[k]; if (!c) continue;
     c[h].forEach((v,i)=>{ t[i]+=v; });
   }
@@ -685,10 +686,11 @@ function rowInfo(f){
   const cells = {}; let best = 0;
   for (const [k,c] of Object.entries(cellsOf(f))){
     const v = isAvail(f) ? value(c, selectedSlots(), [...S.months], normOn()?colTotals(k):null) : 0;
-    cells[k]=v; best=Math.max(best,v);
+    cells[k]=v; if (!S.locs.size || S.locs.has(k)) best=Math.max(best,v);   // Sortierung/Verfuegbarkeit nur nach den sichtbaren Spalten
   }
   return {f, cells, best};
 }
+const neverSpawns = f => S.cat==='bugs' && Object.values(f.cells).every(c=>c[0].every(x=>x===0) && c[1].every(x=>x===0));
 function tipFor(v, f){
   const c = cat();
   if (!c.pct) return `Gewicht ${fmtVal(v)} (relativ, kein Prozentwert)${f.weather?' – '+f.weather:''}`;
@@ -725,7 +727,7 @@ function render(){
       if (!(col.k in r.cells)) return `<td class="na"><span class="no">·</span></td>`;
       const v = r.cells[col.k];
       const mark = (f.rain || f.weather==='nur bei Regen') ? '<span class="rain" title="nur bei Regen">🌧️</span>' : '';
-      if (v<=0) return `<td data-label="${col.e} ${col.n}"><span class="pct zero" title="${f.rain||f.weather==='nur bei Regen' ? 'Nur bei Regen – „Es regnet“ aktivieren' : f.weather==='nicht bei Regen' ? 'Kommt bei Regen nicht vor' : 'Aktuell nicht verfügbar'}">–</span>${mark}</td>`;
+      if (v<=0) return `<td data-label="${col.e} ${col.n}"><span class="pct zero" title="${f.rain||f.weather==='nur bei Regen' ? 'Nur bei Regen – „Es regnet“ aktivieren' : f.weather==='nicht bei Regen' ? 'Kommt bei Regen nicht vor' : neverSpawns(f) ? 'Steht nicht in der normalen Spawn-Tabelle – erscheint nur durch einen besonderen Auslöser: '+f.locText : 'Aktuell nicht verfügbar'}">–</span>${mark}</td>`;
       return `<td data-label="${col.e} ${col.n}"><span class="pct" style="background:${heat(v,c.stops)}" title="${esc(tipFor(v,f))}">${fmtVal(v)}</span>${mark}</td>`;
     }).join('');
     const sub = S.cat==='bugs' ? `${esc(titleEn(f.en))}` : esc(titleEn(f.en));
@@ -736,7 +738,11 @@ function render(){
     </tr>`;
   }).join('');
   if (c.pct){
-    const sums = vc.map(col=>{ const t = rows.reduce((a,r)=>a+(r.cells[col.k]||0),0); return `<td>${t>0?'Σ '+fmtNum(Math.round(t*10)/10)+' %':''}</td>`; }).join('');
+    const hidTrash = S.cat==='fish' && normOn() && !showTrash();
+    const trashShare = col => c.data.filter(f=>f.trash && islandOk(f) && sizeOk(f) && isAvail(f)).reduce((a,f)=>{ const cell = cellsOf(f)[col.k]; return a + (cell ? value(cell, slots, [...S.months], colTotals(col.k)) : 0); }, 0);
+    const sums = vc.map(col=>{
+      const t = rows.reduce((a,r)=>a+(r.cells[col.k]||0),0), tr = hidTrash ? trashShare(col) : 0;
+      return `<td>${t>0?'Σ '+fmtNum(Math.round(t*10)/10)+' %':''}${tr>=0.05&&t>0?`<small class="trs">+ ${fmtNum(Math.round(tr*10)/10)} % Müll</small>`:''}</td>`; }).join('');
     $('tfoot').innerHTML = `<tr><td class="name sumlbl">Summe der angezeigten Zeilen</td>${sums}${c.meta.map(()=>'<td></td>').join('')}</tr>`;
   } else $('tfoot').innerHTML = '';
   $('empty').hidden = rows.length>0;
