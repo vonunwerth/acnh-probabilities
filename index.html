@@ -100,6 +100,8 @@ td.name{text-align:left; padding-left:12px; min-width:215px}
   display:inline-block; min-width:66px; padding:7px 6px; border-radius:12px; font-weight:800; font-size:.95rem;
   color:#2c3b22; box-shadow:inset 0 -3px 0 rgba(0,0,0,.08);
 }
+.pct.special{background:#e9ecfb; color:#4a56a6; box-shadow:none; font-weight:700; font-size:.78rem; min-width:0; white-space:normal; line-height:1.15}
+.special-box{background:#eef0fc; border:2px solid #d5daf5; border-radius:14px; padding:12px 14px; margin-top:12px; line-height:1.4}
 .pct.zero{background:repeating-linear-gradient(45deg,#f1ecd2,#f1ecd2 5px,#f7f3df 5px,#f7f3df 10px); color:var(--muted); box-shadow:none; font-weight:600}
 .no{color:#dcd5b0}
 .rain{font-size:.8rem; margin-left:2px}
@@ -686,10 +688,12 @@ function rowInfo(f){
   const cells = {}; let best = 0;
   for (const [k,c] of Object.entries(cellsOf(f))){
     const v = isAvail(f) ? value(c, selectedSlots(), [...S.months], normOn()?colTotals(k):null) : 0;
-    cells[k]=v; if (!S.locs.size || S.locs.has(k)) best=Math.max(best,v);   // Sortierung/Verfuegbarkeit nur nach den sichtbaren Spalten
+    cells[k]=v; if (!S.locs.size || S.locs.has(k)) best=Math.max(best,v);
+    if (neverSpawns(f) && isAvail(f) && (!S.locs.size || S.locs.has(k))) best = 0.001;   // Sonderfall: kein Gewicht, aber ein Hinweis -> bleibt sichtbar, sortiert ans Ende   // Sortierung/Verfuegbarkeit nur nach den sichtbaren Spalten
   }
   return {f, cells, best};
 }
+const SPECIAL_SHORT = {wasp:'Baum schütteln', ant:'Rüben / Süßigkeiten', fly:'Müll / Rüben'};
 const neverSpawns = f => S.cat==='bugs' && Object.values(f.cells).every(c=>c[0].every(x=>x===0) && c[1].every(x=>x===0));
 function tipFor(v, f){
   const c = cat();
@@ -727,7 +731,8 @@ function render(){
       if (!(col.k in r.cells)) return `<td class="na"><span class="no">·</span></td>`;
       const v = r.cells[col.k];
       const mark = (f.rain || f.weather==='nur bei Regen') ? '<span class="rain" title="nur bei Regen">🌧️</span>' : '';
-      if (v<=0) return `<td data-label="${col.e} ${col.n}"><span class="pct zero" title="${f.rain||f.weather==='nur bei Regen' ? 'Nur bei Regen – „Es regnet“ aktivieren' : f.weather==='nicht bei Regen' ? 'Kommt bei Regen nicht vor' : neverSpawns(f) ? 'Steht nicht in der normalen Spawn-Tabelle – erscheint nur durch einen besonderen Auslöser: '+f.locText : 'Aktuell nicht verfügbar'}">–</span>${mark}</td>`;
+      if (neverSpawns(f) && isAvail(f)) return `<td data-label="${col.e} ${col.n}"><span class="pct special" title="${esc(f.locText)} – kein normaler Spawn, daher ohne Gewicht">${esc(SPECIAL_SHORT[f.en]||f.locText)}</span></td>`;
+      if (v<=0) return `<td data-label="${col.e} ${col.n}"><span class="pct zero" title="${f.rain||f.weather==='nur bei Regen' ? 'Nur bei Regen – „Es regnet“ aktivieren' : f.weather==='nicht bei Regen' ? 'Kommt bei Regen nicht vor' : 'Aktuell nicht verfügbar'}">–</span>${mark}</td>`;
       return `<td data-label="${col.e} ${col.n}"><span class="pct" style="background:${heat(v,c.stops)}" title="${esc(tipFor(v,f))}">${fmtVal(v)}</span>${mark}</td>`;
     }).join('');
     const sub = S.cat==='bugs' ? `${esc(titleEn(f.en))}` : esc(titleEn(f.en));
@@ -774,7 +779,8 @@ function openDetail(id){
     <button class="x" aria-label="Schließen" onclick="$('dlg').close()">✕</button>`;
   const sel = new Set(selectedSlots().map(s=>s[0])), n = c.slots.length;
   let html = '';
-  for (const [k,cell] of Object.entries(cellsOf(f))){
+  if (neverSpawns(f)) html = `<div class="special-box"><b>Kein normaler Spawn</b><br>${esc(f.de)} steht nicht in der Spawn-Tabelle, deshalb gibt es hier kein Gewicht. Man bekommt es nur so: <b>${esc(f.locText)}</b>.</div>`;
+  else for (const [k,cell] of Object.entries(cellsOf(f))){
     const col = c.cols.find(x=>x.k===k), a = cell[S.hemi==='N'?0:1], tot = normOn()?colTotals(k, (f.rain||f.weather==='nur bei Regen') ? true : S.rain, sizeOk(f)?S.sizes:new Set()):null;
     html += `<h3>${col.e} ${col.t} – ${c.pct?'Wahrscheinlichkeit':'Gewicht'} nach Monat &amp; Tageszeit (${S.hemi==='N'?'Nord':'Süd'}halbkugel)</h3>
       <table class="hm"><thead><tr><th></th>${MSHORT.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>` +
@@ -803,7 +809,12 @@ $('months').addEventListener('click', e=>{
   if (S.months.has(m)) { if (S.months.size>1) S.months.delete(m); } else S.months.add(m);
   render();
 });
-$('allyear').onclick = ()=>{ S.months = new Set([...Array(12).keys()]); render(); };
+let prevMonths = null;
+$('allyear').onclick = ()=>{
+  if (S.months.size===12){ S.months = new Set(prevMonths && prevMonths.size && prevMonths.size<12 ? prevMonths : [new Date().getMonth()]); }   // nochmal klicken = zurueck zur vorherigen Auswahl
+  else { prevMonths = new Set(S.months); S.months = new Set([...Array(12).keys()]); }
+  render();
+};
 $('times').addEventListener('click', e=>{
   const b = e.target.closest('button'); if(!b) return;
   const t = b.dataset.t; S.time = (t==='now'||t==='all') ? t : +t; render();
