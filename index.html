@@ -505,7 +505,7 @@ function isAvail(f, rain=S.rain){
   if (f.weather==='nicht bei Regen') return !rain;
   return true;
 }
-const sizeOk = (f, sizes=S.sizes) => !sizes.size || (!f.trash && sizes.has(f.shadow));
+const sizeOk = (f, sizes=S.sizes) => !sizes.size || f.trash || sizes.has(f.shadow);   // Müll hat keine bekannte Schattengröße -> bleibt bei jedem Größenfilter drin
 function cellsOf(f){
   if (S.cat!=='fish') return f.cells;
   const out = {};
