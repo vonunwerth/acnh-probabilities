@@ -138,6 +138,22 @@ dialog::backdrop{background:rgba(40,60,40,.45); backdrop-filter:blur(2px)}
 }
 
 .inl{min-width:auto; margin-left:10px}
+
+/* ---------- Gefangen-Haken, Suchfeld, hidden ---------- */
+[hidden]{display:none !important}
+.sbox{position:relative; flex:1 1 220px; min-width:0}
+.sbox input[type=search]{width:100%; min-width:0; padding-right:42px}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none; display:none}
+#qclear{position:absolute; right:6px; top:50%; transform:translateY(-50%); width:30px; height:30px; border:0; border-radius:50%; background:#eee3b8; color:#5e5832; font-weight:900; cursor:pointer; line-height:1}
+#qclear:hover{background:#e4d796}
+.chk{flex:none; width:32px; height:32px; border-radius:50%; border:2px solid #d8cf9f; background:#fff; color:transparent; font-weight:900; cursor:pointer; display:grid; place-items:center; padding:0; font-size:1rem; line-height:1; transition:background .12s,border-color .12s}
+.chk:hover{border-color:var(--leaf)}
+.chk[aria-pressed=true]{background:var(--leaf); border-color:var(--leaf-d); color:#fff}
+.chk-sp{flex:none; width:32px}
+tr.caught td{background:#f3fbf1}
+td.name{min-width:255px !important}
+.dchk{margin-top:10px}
+
 /* ---------- Smartphone ---------- */
 .mm{display:none}
 #ftoggle{display:none}
@@ -191,6 +207,11 @@ dialog::backdrop{background:rgba(40,60,40,.45); backdrop-filter:blur(2px)}
   .tablewrap table.dense .pct{min-width:54px; padding:8px; font-size:.95rem}
   .tablewrap table.dense td{padding:0}
   .fn img,.fn .em{width:52px; height:52px}
+  .chk{width:38px; height:38px}
+  .chk-sp{width:38px}
+  .tablewrap tbody tr.caught{background:#f3fbf1; border-color:#bfe3c4}
+  .tablewrap tr.caught td{background:transparent}
+  .tablewrap td.name{min-width:0 !important}
   .empty{padding:32px 14px}
 
   /* Detailansicht als Bottom-Sheet */
@@ -219,7 +240,7 @@ dialog::backdrop{background:rgba(40,60,40,.45); backdrop-filter:blur(2px)}
   <section class="card" aria-label="Filter">
     <div class="row quick">
       <span class="lbl">Suche</span>
-      <input type="search" id="q" class="grow" placeholder="Name suchen … (deutsch oder englisch)" autocomplete="off">
+      <div class="sbox grow"><input type="search" id="q" placeholder="Name suchen …" autocomplete="off" aria-label="Suche (deutsch oder englisch)"><button type="button" id="qclear" aria-label="Suche löschen" title="Suche löschen" hidden>✕</button></div>
       <select id="sortsel" aria-label="Sortierung">
         <option value="prob:desc">Wahrscheinlichkeit ↓</option>
         <option value="prob:asc">Wahrscheinlichkeit ↑</option>
@@ -253,7 +274,7 @@ dialog::backdrop{background:rgba(40,60,40,.45); backdrop-filter:blur(2px)}
     <div class="row" style="margin-bottom:12px">
       <span class="lbl">Zeitraum</span>
       <div class="chips" id="months" role="group" aria-label="Monate (Mehrfachauswahl)"></div>
-      <button class="chip" id="allyear" title="Alle zwölf Monate (Durchschnitt)">Ganzes Jahr</button>
+      <button class="chip" id="allyear" title="Alle zwölf Monate zusammen (Durchschnitt)">Alle Monate (Ø)</button>
     </div>
 
     <div class="row" style="margin-bottom:12px">
@@ -273,6 +294,7 @@ dialog::backdrop{background:rgba(40,60,40,.45); backdrop-filter:blur(2px)}
 
     <div class="checks" style="margin-top:12px">
       <label><input type="checkbox" id="unavail"> Auch aktuell nicht verfügbare Einträge zeigen</label>
+      <label id="hidecaughtlbl"><input type="checkbox" id="hidecaught"> ✓ Gefangene ausblenden</label>
       <label id="normlbl"><input type="checkbox" id="norm" checked> Pro Fundort auf 100 % umrechnen</label>
       <label id="rainlbl"><input type="checkbox" id="rain"> 🌧️ Es regnet</label>
       <label id="trashlbl"><input type="checkbox" id="trash"> Müll zeigen (Dose, Stiefel, Reifen, Stein)</label>
@@ -299,6 +321,7 @@ dialog::backdrop{background:rgba(40,60,40,.45); backdrop-filter:blur(2px)}
 <footer>
   <span id="foot"></span>
   Namen, Fundorte &amp; Bilder: <a href="https://github.com/Norviah/animal-crossing" target="_blank" rel="noopener">Norviah/animal-crossing</a>-Datensatz.<br>
+  „Gefangen“-Markierungen werden nur in diesem Browser gespeichert. <a href="#" id="resetcaught">Markierungen zurücksetzen</a><br>
   Inoffizielle Fan-Seite. Animal Crossing und alle Bilder sind Eigentum von Nintendo.
 </footer>
 
@@ -426,6 +449,21 @@ const S = {
 };
 const cat = () => CATS[S.cat];
 
+// ---- Gefangen-Markierungen (nur im Browser gespeichert) ----
+function loadCaught(){
+  try { const j = JSON.parse(localStorage.getItem('acnh-caught') || '{}'); return {fish:new Set(j.fish||[]), bugs:new Set(j.bugs||[]), sea:new Set(j.sea||[])}; }
+  catch(e){ return {fish:new Set(), bugs:new Set(), sea:new Set()}; }
+}
+S.caught = loadCaught();
+S.hideCaught = localStorage.getItem('acnh-hidecaught')==='1';
+function saveCaught(){
+  try { localStorage.setItem('acnh-caught', JSON.stringify(Object.fromEntries(Object.entries(S.caught).map(([k,v])=>[k,[...v]])))); } catch(e){}
+}
+const isCaught = f => S.caught[S.cat].has(f.id);
+function toggleCaught(id){ const set = S.caught[S.cat]; id = +id; set.has(id) ? set.delete(id) : set.add(id); saveCaught(); updateTabs(); }
+const chkBtn = f => f.trash ? '<span class="chk-sp"></span>'
+  : `<button type="button" class="chk" data-chk="${f.id}" aria-pressed="${isCaught(f)}" aria-label="${esc(f.de)} als gefangen markieren" title="Gefangen?">✓</button>`;
+
 function selectedSlots(){
   const c = cat();
   if (S.time==='all') return c.slots.map((s,i)=>[i,s.w]);
@@ -519,10 +557,12 @@ function fmtVal(v){
 const imgOf = f => f.trash ? `<span class="em">${f.emoji}</span>` : `<img src="${IMG[S.cat][f.id]}" alt="" width="46" height="46" loading="lazy">`;
 
 // ---- Controls ----
+const tabSmall = k => `${S.caught[k].size}/${CATS[k].data.filter(f=>!f.trash).length} gefangen`;
 function buildTabs(){
   $('tabs').innerHTML = Object.entries(CATS).map(([k,c])=>
-    `<button class="tab" role="tab" data-c="${k}" aria-selected="false">${c.tab}<small>${c.data.filter(f=>!f.trash).length} Einträge</small></button>`).join('');
+    `<button class="tab" role="tab" data-c="${k}" aria-selected="false">${c.tab}<small>${tabSmall(k)}</small></button>`).join('');
 }
+function updateTabs(){ document.querySelectorAll('#tabs .tab').forEach(b=>{ b.querySelector('small').textContent = tabSmall(b.dataset.c); }); }
 let headSig = '';
 const baseCols = () => cat().cols;
 const visCols = () => S.locs.size ? baseCols().filter(x=>S.locs.has(x.k)) : baseCols();
@@ -540,11 +580,11 @@ function buildLocs(){
 }
 function buildCat(){
   const c = cat();
-  $('times').innerHTML = [['now','🕐 Jetzt'],['all','🕛 Ganztägig (Ø)'], ...c.slots.map((s,i)=>[i,`${s.e} ${s.h}`])]
+  $('times').innerHTML = [['now','🕐 Jetzt'],['all','🔁 Alle Zeiten (Ø)'], ...c.slots.map((s,i)=>[i,`${s.e} ${s.h}`])]
     .map(([k,l])=>`<button class="chip sky" data-t="${k}" aria-pressed="false">${l}</button>`).join('');
   buildLocs();
   headSig = ''; buildHead();
-  $('sortsel').innerHTML = [['prob:desc', c.pct?'Wahrscheinlichkeit ↓':'Gewicht ↓'],['prob:asc', c.pct?'Wahrscheinlichkeit ↑':'Gewicht ↑'],['name:asc','Name A–Z'],['name:desc','Name Z–A'],
+  $('sortsel').innerHTML = [['prob:desc', 'Seltenheit: häufigste zuerst'+(c.pct?'':' (Gewicht ↓)')],['prob:asc', 'Seltenheit: seltenste zuerst'+(c.pct?'':' (Gewicht ↑)')],['name:asc','Name A–Z'],['name:desc','Name Z–A'],
     ...c.meta.flatMap(m=>[[m.k+':desc',m.n+' ↓'],[m.k+':asc',m.n+' ↑']])].map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
   $('q').placeholder = c.search;
   setNote();
@@ -555,7 +595,7 @@ function buildCat(){
   const sizes = [...new Set(c.data.filter(f=>f.shadow).map(f=>f.shadow))].sort((a,b)=>SIZE_RANK[a]-SIZE_RANK[b]);
   $('sizerow').hidden = !sizes.length;
   $('sizes').innerHTML = sizes.map(z=>`<button class="chip" data-z="${z}" aria-pressed="false">${SIZE_DE[z]||z}</button>`).join('');
-  $('lglo').textContent = c.pct ? 'selten' : 'niedrig'; $('lghi').textContent = c.pct ? 'häufig' : 'hoch';
+  $('lglo').textContent = c.pct ? 'selten' : 'selten (kleines Gewicht)'; $('lghi').textContent = c.pct ? 'häufig' : 'häufig (großes Gewicht)';
   $('lg').style.background = 'linear-gradient(90deg,' + c.stops.map(s=>rgb(s[1])).join(',') + ')';
   document.querySelector('table').classList.toggle('dense', c.cols.length>6);
 }
@@ -573,7 +613,7 @@ function syncControls(){
   document.querySelectorAll('#times button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.t)===String(S.time)));
   document.querySelectorAll('#locs button').forEach(b=>b.setAttribute('aria-pressed', S.locs.has(b.dataset.l)));
   document.querySelectorAll('#sizes button').forEach(b=>b.setAttribute('aria-pressed', S.sizes.has(b.dataset.z)));
-  $('rain').checked = S.rain;
+  $('rain').checked = S.rain; $('hidecaught').checked = S.hideCaught;
   $('allyear').setAttribute('aria-pressed', S.months.size===12);
   $('date').value = S.date; $('norm').checked = S.norm;
   document.querySelectorAll('#place button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.p===S.place));
@@ -618,7 +658,7 @@ function seasonText(f){
   const hrs = new Set();
   for (const i of slots) for (const [a,b] of c.slots[i].r) for (let x=a;x<b;x++) hrs.add(x);
   let tt;
-  if (hrs.size===24) tt = 'ganztägig';
+  if (hrs.size===24) tt = 'rund um die Uhr';
   else {
     const runs = [];
     for (let x=0;x<24;x++){
@@ -635,7 +675,7 @@ function emptyMessage(){
   if (i && S.cat!=='sea' && (i.bugSet!==null && S.cat==='bugs' || (S.cat==='fish' && (i.fishSet!==null || i.trash)))){
     const items = cat().data.filter(f=>islandOk(f) && !f.trash);
     const list = items.slice(0,24).map(f=>`<li><b>${esc(f.de)}</b> – ${seasonText(f)}</li>`).join('');
-    return `Auf der <b>${esc(i.label)}</b> kommt zum gewählten Zeitpunkt nichts vor. Hier gibt es nur:<ul class="seas">${list}</ul>${items.length>24?'…':''}Tipp: „Ganzes Jahr“ und „Ganztägig“ zeigen alles, was überhaupt vorkommt.`;
+    return `Auf der <b>${esc(i.label)}</b> kommt zum gewählten Zeitpunkt nichts vor. Hier gibt es nur:<ul class="seas">${list}</ul>${items.length>24?'…':''}Tipp: „Alle Monate“ und „Alle Zeiten“ zeigen alles, was überhaupt vorkommt.`;
   }
   return 'Nichts gefunden – ändere Filter oder Suche.';
 }
@@ -659,6 +699,7 @@ function render(){
   buildHead(); const vc = visCols();
   let rows = c.data.filter(f=>{
     if (f.trash && !showTrash()) return false;
+    if (S.hideCaught && isCaught(f)) return false;
     if (!islandOk(f)) return false;
     if (!sizeOk(f)) return false;
     if (S.cat==='fish' && !Object.keys(cellsOf(f)).length) return false;
@@ -688,8 +729,8 @@ function render(){
       return `<td data-label="${col.e} ${col.n}"><span class="pct" style="background:${heat(v,c.stops)}" title="${esc(tipFor(v,f))}">${fmtVal(v)}</span>${mark}</td>`;
     }).join('');
     const sub = S.cat==='bugs' ? `${esc(titleEn(f.en))}` : esc(titleEn(f.en));
-    return `<tr class="${r.best>0?'':'off'}" data-id="${f.id}" tabindex="0">
-      <td class="name"><div class="fn">${imgOf(f)}<div><b>${esc(f.de)}</b><span>${sub}</span><span class="mm">${esc(c.meta.map(m=>m.get(f)).filter(Boolean).join(' · '))}</span></div></div></td>
+    return `<tr class="${r.best>0?'':'off'}${isCaught(f)?' caught':''}" data-id="${f.id}" tabindex="0">
+      <td class="name"><div class="fn">${chkBtn(f)}${imgOf(f)}<div><b>${esc(f.de)}</b><span>${sub}</span><span class="mm">${esc(c.meta.map(m=>m.get(f)).filter(Boolean).join(' · '))}</span></div></div></td>
       ${tds}
       ${c.meta.map(m=>`<td class="meta" data-label="${m.n}:">${esc(m.get(f))}</td>`).join('')}
     </tr>`;
@@ -701,13 +742,13 @@ function render(){
   $('empty').hidden = rows.length>0;
   if (!rows.length) $('emptytxt').innerHTML = emptyMessage();
 
-  const sl = S.time==='all' ? 'ganztägig (Ø)' : S.time==='now'
+  const sl = S.time==='all' ? 'alle Zeiten (Ø)' : S.time==='now'
     ? `jetzt (${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr → ${c.slots[slots[0][0]].h})`
     : c.slots[S.time].h;
   const ms = [...S.months].sort((a,b)=>a-b);
-  const mlabel = ms.length===12 ? 'Ganzes Jahr (Ø)' : ms.length===1 ? MONTHS[ms[0]] : ms.map(m=>MSHORT[m]).join(', ') + ' (Ø)';
+  const mlabel = ms.length===12 ? 'Alle Monate (Ø)' : ms.length===1 ? MONTHS[ms[0]] : ms.map(m=>MSHORT[m]).join(', ') + ' (Ø)';
   $('sum').innerHTML = `<b>${rows.length}</b> ${rows.length===1?'Eintrag':'Einträge'}${!S.unavail && totalMatch>avail ? ` <span style="color:var(--muted)">(${totalMatch-avail} aktuell nicht verfügbar)</span>`:''}
-    · ${mlabel} · ${sl} · ${S.hemi==='N'?'Nordhalbkugel':'Südhalbkugel'}`;
+    · ${mlabel} · ${sl} · ${S.hemi==='N'?'Nordhalbkugel':'Südhalbkugel'}${S.rain && S.cat!=='sea' ? ' · 🌧️ Regen' : ''}`;
   syncControls();
 }
 
@@ -723,7 +764,7 @@ function openDetail(id){
   if (f.rain) tags.push('🌧️ nur bei Regen');
   if (f.weather) tags.push('🌧️ '+f.weather);
   $('dh').innerHTML = imgOf(f).replace('width="46" height="46"','width="84" height="84"') +
-    `<div><h2>${esc(f.de)}</h2><p>${esc(titleEn(f.en))}</p><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div>
+    `<div><h2>${esc(f.de)}</h2><p>${esc(titleEn(f.en))}</p><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>${f.trash?'':`<button type="button" class="chip dchk" data-chk="${f.id}" aria-pressed="${isCaught(f)}">✓ Gefangen</button>`}</div>
     <button class="x" aria-label="Schließen" onclick="$('dlg').close()">✕</button>`;
   const sel = new Set(selectedSlots().map(s=>s[0])), n = c.slots.length;
   let html = '';
@@ -771,7 +812,8 @@ $('date').addEventListener('change', e=>{
   const [y,m] = e.target.value.split('-').map(Number);
   S.date = e.target.value; S.months = new Set([m-1]); render();
 });
-$('q').addEventListener('input', e=>{ S.q = e.target.value; render(); });
+$('q').addEventListener('input', e=>{ S.q = e.target.value; $('qclear').hidden = !S.q; render(); });
+$('qclear').addEventListener('click', ()=>{ S.q = ''; $('q').value = ''; $('qclear').hidden = true; $('q').focus(); render(); });
 $('unavail').onchange = e=>{ S.unavail = e.target.checked; render(); };
 $('trash').onchange = e=>{ S.trash = e.target.checked; render(); };
 $('island').innerHTML = Object.entries(ISL).map(([k,v])=>`<option value="${k}">${v.label} (≈ ${v.chance} %)</option>`).join('');
@@ -797,9 +839,29 @@ $('head').addEventListener('click', e=>{
   S.sort = (S.sort.k===k) ? {k, d:S.sort.d==='asc'?'desc':'asc'} : {k, d:(k==='name')?'asc':'desc'};
   render();
 });
-$('body').addEventListener('click', e=>{ const tr=e.target.closest('tr'); if(tr) openDetail(tr.dataset.id); });
+$('body').addEventListener('click', e=>{
+  const chk = e.target.closest('.chk');
+  if (chk){
+    toggleCaught(chk.dataset.chk);
+    if (S.hideCaught) render();
+    else { const on = S.caught[S.cat].has(+chk.dataset.chk); chk.setAttribute('aria-pressed', on); chk.closest('tr').classList.toggle('caught', on); }
+    return;
+  }
+  const tr = e.target.closest('tr'); if (tr) openDetail(tr.dataset.id);
+});
 $('body').addEventListener('keydown', e=>{ if((e.key==='Enter'||e.key===' ') && e.target.matches('tr')){ e.preventDefault(); openDetail(e.target.dataset.id);} });
-$('dlg').addEventListener('click', e=>{ if(e.target===$('dlg')) $('dlg').close(); });
+$('dlg').addEventListener('click', e=>{
+  if (e.target===$('dlg')) { $('dlg').close(); return; }
+  const b = e.target.closest('.dchk');
+  if (b){ toggleCaught(b.dataset.chk); b.setAttribute('aria-pressed', S.caught[S.cat].has(+b.dataset.chk)); render(); }
+});
+$('hidecaught').onchange = e=>{ S.hideCaught = e.target.checked; try{ localStorage.setItem('acnh-hidecaught', S.hideCaught?'1':'0'); }catch(err){} render(); };
+$('resetcaught').addEventListener('click', e=>{
+  e.preventDefault();
+  if (confirm('Alle „Gefangen“-Markierungen (Fische, Insekten, Tauchtiere) löschen?')){
+    S.caught = {fish:new Set(), bugs:new Set(), sea:new Set()}; saveCaught(); updateTabs(); render();
+  }
+});
 render();
 setInterval(()=>{ if(S.time==='now' && !$('dlg').open) render(); }, 60000);
 </script>
