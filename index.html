@@ -537,17 +537,17 @@ function colTotals(k, rain=S.rain, sizes=S.sizes){
 }
 function value(cell, slots=selectedSlots(), months=[...S.months], tot=null){
   const a = cell[S.hemi==='N'?0:1], n = cat().slots.length;
-  let sum=0;
+  let sum=0, mc=0;
   for (const m of months){
     let s=0,w=0;
     for (const [i,wt] of slots){
       let v = a[m*n+i];
-      if (tot){ const d = tot[m*n+i]; v = d>0 ? v*100/d : 0; }
+      if (tot){ const d = tot[m*n+i]; if (!(d>0)) continue; v = v*100/d; }   // Zeitfenster ohne jeden Fisch zaehlen nicht mit
       s+=v*wt; w+=wt;
     }
-    sum += s/w;
+    if (w>0){ sum += s/w; mc++; }
   }
-  return sum/months.length;
+  return mc ? sum/mc : 0;
 }
 function fmtVal(v){
   if (v<=0) return '–';
