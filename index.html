@@ -108,7 +108,6 @@ td.name{text-align:left; padding-left:12px; min-width:215px}
 td.meta{font-size:.85rem; white-space:nowrap}
 tfoot td{position:sticky; bottom:0; z-index:2; background:#f0e9c7; font-size:.78rem; font-weight:800; color:#5e5832; padding:8px 4px; border-top:2px solid #e2d9aa; white-space:nowrap}
 tfoot td.sumlbl{text-align:left; padding-left:16px; font-weight:700}
-tfoot .trs{display:block; font-weight:500; font-size:.72rem; color:var(--muted); margin-top:2px}
 ul.seas{list-style:none; padding:0; margin:10px auto; max-width:520px; text-align:left; font-size:.9rem}
 ul.seas li{padding:3px 0; border-bottom:1px dashed var(--line)}
 .empty{padding:48px 20px; text-align:center; color:var(--muted)}
@@ -300,7 +299,7 @@ td.name{min-width:255px !important}
       <label id="hidecaughtlbl"><input type="checkbox" id="hidecaught"> ✓ Gefangene ausblenden</label>
       <label id="normlbl"><input type="checkbox" id="norm" checked> Pro Fundort auf 100 % umrechnen</label>
       <label id="rainlbl"><input type="checkbox" id="rain"> 🌧️ Es regnet</label>
-      <label id="trashlbl"><input type="checkbox" id="trash"> Müll zeigen (Dose, Stiefel, Reifen, Stein)</label>
+      <label id="trashlbl"><input type="checkbox" id="trash"> Müll einbeziehen (Dose, Stiefel, Reifen, Stein)</label>
     </div>
     </div>
   </section>
@@ -380,7 +379,7 @@ const CATS = {
       {k:'price', n:'Preis', get:f=>f.sell!=null?fmtNum(f.sell)+' ✦':'', rank:f=>f.sell ?? -1},
     ],
     note:'Rohwerte aus der Spieltabelle: Die Tabellen „Fluss“ (inkl. Klippe, Mündung, Teich) und „Meer“ (inkl. Steg) ergeben je Zeitfenster zusammen 100 %. Die Werte gelten also für alle Fundorte der Tabelle zusammen, nicht für einen einzelnen Ort.',
-    noteNorm:'<b>Pro Fundort auf 100 % umgerechnet:</b> Jede Spalte zeigt, wie wahrscheinlich ein Fisch unter allen Fischen ist, die dort gerade vorkommen können. <i>Annahme:</i> Klippe und Mündung enthalten zusätzlich die Fluss-Fische, der Steg zusätzlich die Meer-Fische; der Teich nur Teich-Fische. Müll (Dose, Stiefel, Reifen, Stein) kann im Spiel überall mitgefangen werden und ist deshalb immer eingerechnet; ohne „Müll zeigen“ fehlen nur seine Zeilen, die Summe liegt dann unter 100 %. Der Quastenflosser zählt nur, wenn „Es regnet“ aktiv ist (bei Schnee zählt es nicht: etwa 15.11.–24.2. Nordhalbkugel bzw. 26.5.–24.8. Südhalbkugel schneit es statt zu regnen).',
+    noteNorm:'<b>Pro Fundort auf 100 % umgerechnet:</b> Jede Spalte zeigt, wie wahrscheinlich ein Fisch unter allen Fischen ist, die dort gerade vorkommen können. <i>Annahme:</i> Klippe und Mündung enthalten zusätzlich die Fluss-Fische, der Steg zusätzlich die Meer-Fische; der Teich nur Teich-Fische. Müll (Dose, Stiefel, Reifen, Stein) kann im Spiel überall mitgefangen werden. Er ist nur eingerechnet, wenn „Müll einbeziehen“ aktiv ist; sonst beziehen sich die Werte auf Fische ohne Müll und ergeben 100 %. Der Quastenflosser zählt nur, wenn „Es regnet“ aktiv ist (bei Schnee zählt es nicht: etwa 15.11.–24.2. Nordhalbkugel bzw. 26.5.–24.8. Südhalbkugel schneit es statt zu regnen).',
     foot:'Meileninseln: Einschränkungen nach <a href="https://wuffs.org/acnh/mysterytour.html" target="_blank" rel="noopener">Ninjis Mystery Tour Islands Guide</a>. Wahrscheinlichkeiten: Spawn-Raten-Tabelle (Excel), identisch mit <code>FishAppear*Param</code> aus <a href="https://wuffs.org/acnh/bcsv_120/json/" target="_blank" rel="noopener">wuffs.org</a> (Spielversion 1.2.0).',
     search:'Fisch suchen …',
   },
@@ -532,7 +531,7 @@ function colTotals(k, rain=S.rain, sizes=S.sizes){
   if (totCache[key]) return totCache[key];
   const h = S.hemi==='N'?0:1, t = new Array(cat().slots.length*12).fill(0);
   for (const f of cat().data){
-    if (!isAvail(f, rain) || !sizeOk(f, sizes) || !islandOk(f)) continue;   // Muell zaehlt immer mit (kommt im Spiel immer vor), auch wenn die Zeilen ausgeblendet sind
+    if ((f.trash && !showTrash()) || !isAvail(f, rain) || !sizeOk(f, sizes) || !islandOk(f)) continue;   // Muell nur, wenn „Müll einbeziehen“ aktiv ist
     const c = cellsOf(f)[k]; if (!c) continue;
     c[h].forEach((v,i)=>{ t[i]+=v; });
   }
@@ -743,11 +742,7 @@ function render(){
     </tr>`;
   }).join('');
   if (c.pct){
-    const hidTrash = S.cat==='fish' && normOn() && !showTrash();
-    const trashShare = col => c.data.filter(f=>f.trash && islandOk(f) && sizeOk(f) && isAvail(f)).reduce((a,f)=>{ const cell = cellsOf(f)[col.k]; return a + (cell ? value(cell, slots, [...S.months], colTotals(col.k)) : 0); }, 0);
-    const sums = vc.map(col=>{
-      const t = rows.reduce((a,r)=>a+(r.cells[col.k]||0),0), tr = hidTrash ? trashShare(col) : 0;
-      return `<td>${t>0?'Σ '+fmtNum(Math.round(t*10)/10)+' %':''}${tr>=0.05&&t>0?`<small class="trs">+ ${fmtNum(Math.round(tr*10)/10)} % Müll</small>`:''}</td>`; }).join('');
+    const sums = vc.map(col=>{ const t = rows.reduce((a,r)=>a+(r.cells[col.k]||0),0); return `<td>${t>0?'Σ '+fmtNum(Math.round(t*10)/10)+' %':''}</td>`; }).join('');
     $('tfoot').innerHTML = `<tr><td class="name sumlbl">Summe der angezeigten Zeilen</td>${sums}${c.meta.map(()=>'<td></td>').join('')}</tr>`;
   } else $('tfoot').innerHTML = '';
   $('empty').hidden = rows.length>0;
