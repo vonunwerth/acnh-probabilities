@@ -152,7 +152,9 @@ function saveCaught(){
 }
 const isCaught = f => S.caught[S.cat].has(f.id);
 function toggleCaught(id){ const set = S.caught[S.cat]; id = +id; set.has(id) ? set.delete(id) : set.add(id); saveCaught(); updateTabs(); }
-const chkBtn = f => f.trash ? '<span class="chk-sp"></span>'
+// Müll und Perle stehen nicht im Critterpedia: kein Haken, nicht im Zähler
+const untracked = f => f.trash || f.nocount;
+const chkBtn = f => untracked(f) ? '<span class="chk-sp"></span>'
   : `<button type="button" class="chk" data-chk="${f.id}" aria-pressed="${isCaught(f)}" aria-label="${esc(t('chk.aria',{name:nameOf(f)}))}" title="${esc(t('chk.title'))}">✓</button>`;
 
 function selectedSlots(){
@@ -236,7 +238,7 @@ function fmtVal(v){
 const imgOf = f => f.trash ? `<span class="em">${f.emoji}</span>` : `<img src="${IMG[S.cat][f.id]}" alt="" width="46" height="46" loading="lazy">`;
 
 // ---- Controls ----
-const tabSmall = k => t('tab.caught',{n:S.caught[k].size, total:CATS[k].data.filter(f=>!f.trash).length});
+const tabSmall = k => t('tab.caught',{n:S.caught[k].size, total:CATS[k].data.filter(f=>!untracked(f)).length});
 function buildTabs(){
   $('tabs').innerHTML = Object.entries(CATS).map(([k,c])=>
     `<button class="tab" role="tab" data-c="${k}" aria-selected="false">${t('tab.'+k)}<small>${tabSmall(k)}</small></button>`).join('');
@@ -448,7 +450,7 @@ function openDetail(id){
   if (f.rain) tags.push('🌧️ '+t('weather.rain'));
   if (f.weather) tags.push('🌧️ '+t('weather.'+f.weather));
   $('dh').innerHTML = imgOf(f).replace('width="46" height="46"','width="84" height="84"') +
-    `<div><h2>${esc(nameOf(f))}</h2><p>${esc(subOf(f))}</p><div class="tags">${tags.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>${f.trash?'':`<button type="button" class="chip dchk" data-chk="${f.id}" aria-pressed="${isCaught(f)}">${esc(t('btn.caught'))}</button>`}</div>
+    `<div><h2>${esc(nameOf(f))}</h2><p>${esc(subOf(f))}</p><div class="tags">${tags.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>${untracked(f)?'':`<button type="button" class="chip dchk" data-chk="${f.id}" aria-pressed="${isCaught(f)}">${esc(t('btn.caught'))}</button>`}</div>
     <button class="x" aria-label="${esc(t('btn.close'))}" onclick="$('dlg').close()">✕</button>`;
   const sel = new Set(selectedSlots().map(s=>s[0])), n = c.slots.length;
   let html = '';
