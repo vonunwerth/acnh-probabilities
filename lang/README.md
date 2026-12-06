@@ -11,7 +11,7 @@ Namen der Fische, Insekten und Tauchtiere stecken schon in `index.html` – für
 3. Unter `meta` den Namen (`name`), die Flagge (`flag`), das Zahlenformat (`locale`, z. B. `fr-FR`) und die Uhrzeit-Darstellung (`clock: 24` oder `12`, `hoursSuffix`) anpassen.
 4. `months` und `monthsShort` übersetzen.
 5. Alle Werte unter `strings` übersetzen (die Schlüssel links bleiben unverändert).
-6. In `index.html` eine Zeile ergänzen, direkt unter den anderen: `<script src="lang/fr.js"></script>`
+6. In `src/template.html` eine Zeile ergänzen, direkt unter den anderen: `<script src="lang/fr.js"></script>`, dann `python build.py` ausführen
 7. `node lang/check.js` ausführen – das meldet fehlende Schlüssel, falsche Platzhalter und Tippfehler.
 
 Danach erscheint die Flagge automatisch oben rechts. Ein Link wie `https://…/?lang=fr` öffnet die Seite direkt in dieser Sprache.
@@ -44,5 +44,5 @@ All texts of the page live in this folder, one file per language. The names of f
 in `index.html` for 11 languages (`de`, `en`, `fr`, `es`, `it`, `nl`, `ru`, `ja`, `ko`, `zh-TW`, `zh-CN`), so you only translate the interface.
 
 To add a language: copy `en.js` to `xx.js`, change `.en = {` to `.xx = {`, fill in `meta`, `months`, `monthsShort` and translate the values in `strings`
-(keep the keys and `{placeholders}`), add `<script src="lang/xx.js"></script>` to `index.html`, then run `node lang/check.js`.
+(keep the keys and `{placeholders}`), add `<script src="lang/xx.js"></script>` to `src/template.html`, run `python build.py`, then `node lang/check.js`.
 Missing keys fall back to English. `?lang=xx` in the URL opens the page in that language.
