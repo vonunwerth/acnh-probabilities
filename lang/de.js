@@ -30,7 +30,7 @@
     // ---------- Suche & Sortierung ----------
     'aria.filter': 'Filter',
     'lbl.search': 'Suche',
-    'aria.search': 'Suche (deutsch oder englisch)',
+    'aria.search': 'Suche (Name in jeder Sprache)',
     'search.fish': 'Fisch suchen …',
     'search.bugs': 'Insekt suchen …',
     'search.sea': 'Tauchtier suchen …',
