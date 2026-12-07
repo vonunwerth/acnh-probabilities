@@ -35,6 +35,10 @@ Copy `lang/en.js`, translate it, add one `<script src="lang/xx.js">` line to `sr
 
 Spawn weights are the game's own tables (the `FishAppear*`, `InsectAppear*` and `SeafoodAppear*` files). Names, prices and locations come from the community datasets of [Norviah's Animal Crossing API](https://github.com/Norviah/animal-crossing). The probability model makes a few assumptions, for example how the spawn pool is shared between river, clifftop and mouth, or between sea and pier. Not all of them are verified, so corrections are very welcome.
 
+## License
+
+The code is released under the [MIT License](LICENSE). Animal Crossing, its characters, names and images (including the icons in `src/images.json`) belong to Nintendo and are not covered by this license. This is an unofficial fan project.
+
 ---
 
 ## Deutsch
@@ -42,3 +46,5 @@ Spawn weights are the game's own tables (the `FishAppear*`, `InsectAppear*` and 
 Fang-Wahrscheinlichkeiten für **Animal Crossing: New Horizons** — Fische, Insekten und Tauchtiere nach Monat, Tageszeit, Hemisphäre, Fundort und Größe.
 
 Die Seite ist eine einzelne statische Datei. `index.html` wird aus `src/` erzeugt (`python build.py`) und mit eingecheckt. Übersetzungen liegen in `lang/`, eine neue Sprache anzulegen ist in [`lang/README.md`](lang/README.md) beschrieben. Verbesserungen, Fehlermeldungen und Übersetzungen gerne per Issue oder Pull Request.
+
+Der Code steht unter der [MIT-Lizenz](LICENSE). Animal Crossing, Namen und Bilder (auch die Icons in `src/images.json`) gehören Nintendo und fallen nicht unter diese Lizenz.
