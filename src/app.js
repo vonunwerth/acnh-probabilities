@@ -92,7 +92,7 @@ const CATS = {
   },
   sea: {
     data:DATA.sea, slots:FISH_SLOTS, pct:true, stops:PCT_STOPS,
-    cols:[{k:'tauchen', e:'🤿'}],
+    cols:[{k:'tauchen', e:''}],   // nur eine Spalte: kein Fundort-Filter, keine Fundort-Beschriftung
     meta:[
       {k:'size',  get:f=>sizeL(f.shadow), rank:f=>SIZE_RANK[f.shadow] ?? -1},
       {k:'speed', get:f=>speedL(f.speed), rank:f=>SPEED_RANK[f.speed] ?? -1},
@@ -124,6 +124,23 @@ function heat(v, stops){
   return rgb(stops[stops.length-1][1]);
 }
 function slotOfHour(cat, h){ return cat.slots.findIndex(s=>s.r.some(([a,b])=>h>=a && h<b)); }
+// Zeitfenster-Einteilung: Insekten haben 6, Fische/Tauchtiere 3 Fenster. Beim Kategoriewechsel wird das gewaehlte Fenster
+// auf das Fenster mit der groessten Uhrzeit-Ueberschneidung abgebildet („Jetzt“ und „Alle Zeiten“ bleiben unveraendert).
+const slotsOf = k => k==='bugs' ? BUG_SLOTS : FISH_SLOTS;
+function mapTime(from, to, time){
+  if (typeof time!=='number') return time;
+  const A = slotsOf(from), B = slotsOf(to);
+  if (A===B || !A[time]) return A===B ? time : 'now';
+  const hrs = []; for (const [a,b] of A[time].r) for (let x=a;x<b;x++) hrs.push(x);
+  const mid = hrs[Math.floor(hrs.length/2)];
+  let best = -1, bi = 0;
+  B.forEach((s,j)=>{
+    let n = 0; for (const [a,b] of s.r) for (let x=a;x<b;x++) if (hrs.includes(x)) n++;
+    const score = n*10 + (s.r.some(([a,b])=>mid>=a && mid<b) ? 1 : 0);
+    if (score>best){ best = score; bi = j; }
+  });
+  return bi;
+}
 
 // ---- State ----
 const now0 = new Date();
@@ -137,6 +154,8 @@ const S = {
   norm: localStorage.getItem('acnh-norm')!=='0',
   rain:false, sizes:new Set(), place:'main', island:'normal',
   sort:{k:'prob', d:'desc'},
+  view:'cat',            // 'cat' = Tabelle einer Kategorie, 'todo' = Uebersicht aller offenen Tiere
+  justCaught:new Set(), todoAvail:false,
 };
 const cat = () => CATS[S.cat];
 
@@ -238,9 +257,11 @@ function fmtVal(v){
 const imgOf = f => f.trash ? `<span class="em">${f.emoji}</span>` : `<img src="${IMG[S.cat][f.id]}" alt="" width="46" height="46" loading="lazy">`;
 
 // ---- Controls ----
-const tabSmall = k => t('tab.caught',{n:S.caught[k].size, total:CATS[k].data.filter(f=>!untracked(f)).length});
+const trackedN = k => CATS[k].data.filter(f=>!untracked(f)).length;
+const openN = () => Object.keys(CATS).reduce((a,k)=>a+trackedN(k)-S.caught[k].size, 0);
+const tabSmall = k => k==='todo' ? t('tab.todo.small',{n:openN()}) : t('tab.caught',{n:S.caught[k].size, total:trackedN(k)});
 function buildTabs(){
-  $('tabs').innerHTML = Object.entries(CATS).map(([k,c])=>
+  $('tabs').innerHTML = [...Object.keys(CATS), 'todo'].map(k=>
     `<button class="tab" role="tab" data-c="${k}" aria-selected="false">${t('tab.'+k)}<small>${tabSmall(k)}</small></button>`).join('');
 }
 function updateTabs(){ document.querySelectorAll('#tabs .tab').forEach(b=>{ b.querySelector('small').textContent = tabSmall(b.dataset.c); }); }
@@ -253,7 +274,7 @@ function buildHead(){
   headSig = sig;
   $('head').innerHTML =
     `<th class="l" aria-sort="none"><button data-s="name">${esc(t('word.'+S.cat))} <span class="arr">↕</span></button></th>` +
-    vc.map(x=>`<th><button data-s="${x.k}" title="${esc(colT(x))}">${x.e} ${esc(colN(x))}<span class="arr">↕</span></button></th>`).join('') +
+    vc.map(x=>`<th><button data-s="${x.k}" title="${esc(colT(x))}">${x.e ? x.e+' ' : ''}${esc(colN(x))}<span class="arr">↕</span></button></th>`).join('') +
     c.meta.map(m=>`<th><button data-s="${m.k}">${esc(metaN(m))} <span class="arr">↕</span></button></th>`).join('');
 }
 function buildLocs(){
@@ -261,26 +282,31 @@ function buildLocs(){
 }
 function buildCat(){
   const c = cat();
-  $('times').innerHTML = [['now',t('time.now')],['all',t('time.all')], ...c.slots.map((s,i)=>[i,`${s.e} ${slotLabel(s)}`])]
+  const td = S.view==='todo';
+  $('times').innerHTML = [['now',t('time.now')],['all',t('time.all')], ...(td ? FISH_SLOTS : c.slots).map((s,i)=>[i,`${s.e} ${slotLabel(s)}`])]
     .map(([k,l])=>`<button class="chip sky" data-t="${k}" aria-pressed="false">${l}</button>`).join('');
   buildLocs();
   headSig = ''; buildHead();
   $('sortsel').innerHTML = [['prob:desc', t(c.pct?'sort.common':'sort.common.w')],['prob:asc', t(c.pct?'sort.rare':'sort.rare.w')],['name:asc',t('sort.az')],['name:desc',t('sort.za')],
     ...c.meta.flatMap(m=>[[m.k+':desc',metaN(m)+' ↓'],[m.k+':asc',metaN(m)+' ↑']])].map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('');
-  $('q').placeholder = t('search.'+S.cat);
+  $('q').placeholder = t(td ? 'search.todo' : 'search.'+S.cat);
   setNote();
-  $('normlbl').hidden = S.cat!=='fish';
+  $('normlbl').hidden = S.cat!=='fish' || td;
   $('foot').innerHTML = t('foot.'+S.cat) + ' ';
-  $('trashlbl').hidden = S.cat!=='fish';
-  $('rainlbl').hidden = S.cat==='sea';
+  $('trashlbl').hidden = S.cat!=='fish' || td;
+  $('rainlbl').hidden = S.cat==='sea' && !td;
+  $('unavaillbl').hidden = td; $('hidecaughtlbl').hidden = td;
+  $('locrow').hidden = td || baseCols().length<2;   // Tauchtiere haben nur einen Fundort -> kein Filter
   const sizes = [...new Set(c.data.filter(f=>f.shadow).map(f=>f.shadow))].sort((a,b)=>SIZE_RANK[a]-SIZE_RANK[b]);
-  $('sizerow').hidden = !sizes.length;
+  $('sizerow').hidden = !sizes.length || td;
+  $('sortsel').hidden = td; $('todo').hidden = !td; document.querySelector('.tablewrap').hidden = td; document.querySelector('.legend').hidden = td;
   $('sizes').innerHTML = sizes.map(z=>`<button class="chip" data-z="${z}" aria-pressed="false">${esc(sizeL(z))}</button>`).join('');
   $('lglo').textContent = t(c.pct ? 'legend.rare' : 'legend.rare.w'); $('lghi').textContent = t(c.pct ? 'legend.common' : 'legend.common.w');
   $('lg').style.background = 'linear-gradient(90deg,' + c.stops.map(s=>rgb(s[1])).join(',') + ')';
   document.querySelector('table').classList.toggle('dense', c.cols.length>6);
 }
 function setNote(){
+  if (S.view==='todo'){ $('note').hidden = true; return; }
   let n = (S.cat==='fish' && fishNorm()) ? t('note.fish.norm') : t('note.'+S.cat);
   const i = isl();
   if (i) n += ' ' + (S.cat==='sea' ? t('note.isl.sea')
@@ -289,7 +315,7 @@ function setNote(){
   $('note').hidden = false; $('note').innerHTML = n;
 }
 function syncControls(){
-  document.querySelectorAll('#tabs .tab').forEach(b=>b.setAttribute('aria-selected', b.dataset.c===S.cat));
+  document.querySelectorAll('#tabs .tab').forEach(b=>b.setAttribute('aria-selected', b.dataset.c===(S.view==='todo' ? 'todo' : S.cat)));
   document.querySelectorAll('#hemi button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.h===S.hemi));
   document.querySelectorAll('#months button').forEach(b=>b.setAttribute('aria-pressed', S.months.has(+b.dataset.m)));
   document.querySelectorAll('#times button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.t)===String(S.time)));
@@ -310,9 +336,15 @@ function syncControls(){
   });
 }
 function setCat(k){
-  S.cat = k; localStorage.setItem('acnh-cat', k);
-  if (typeof S.time==='number') S.time = 'now';
+  S.time = mapTime(S.view==='todo' ? 'fish' : S.cat, k, S.time);   // gewaehlte Uhrzeit bleibt beim Wechsel erhalten
+  S.view = 'cat'; S.cat = k; localStorage.setItem('acnh-cat', k);
   S.locs = new Set(); S.sizes = new Set(); S.sort = {k:'prob', d:'desc'};
+  buildCat(); render();
+}
+function showTodo(){
+  if (S.view==='todo') return;
+  S.time = mapTime(S.cat, 'fish', S.time);
+  S.view = 'todo'; S.justCaught = new Set();
   buildCat(); render();
 }
 
@@ -380,8 +412,10 @@ function tipFor(v, f){
   return t(f.rain ? 'tip.pct.rain' : 'tip.pct', {v:fmtVal(v), n:fmtNum(Math.max(1,Math.round(100/v)))});
 }
 function render(){
+  if (S.view==='todo') return renderTodo();
   const c = cat(), slots = selectedSlots(), q = fold(S.q.trim());
   buildHead(); const vc = visCols();
+  const dl = col => c.cols.length>1 ? ` data-label="${col.e} ${esc(colN(col))}"` : '';   // Beschriftung auf Handykarten nur bei mehreren Spalten
   let rows = c.data.filter(f=>{
     if (f.trash && !showTrash()) return false;
     if (S.hideCaught && isCaught(f)) return false;
@@ -410,9 +444,9 @@ function render(){
       if (!(col.k in r.cells)) return `<td class="na"><span class="no">·</span></td>`;
       const v = r.cells[col.k];
       const mark = (f.rain || f.weather==='rain') ? `<span class="rain" title="${esc(t('weather.rain'))}">🌧️</span>` : '';
-      if (neverSpawns(f) && isAvail(f)) return `<td data-label="${col.e} ${esc(colN(col))}"><span class="pct special" title="${esc(t('special.tip',{where:whereOf(f)}))}">${esc(tx('special.'+f.en, whereOf(f)))}</span></td>`;
-      if (v<=0) return `<td data-label="${col.e} ${esc(colN(col))}"><span class="pct zero" title="${esc(f.rain||f.weather==='rain' ? t('tip.needrain') : f.weather==='norain' ? t('tip.norain') : t('tip.unavail'))}">–</span>${mark}</td>`;
-      return `<td data-label="${col.e} ${esc(colN(col))}"><span class="pct" style="background:${heat(v,c.stops)}" title="${esc(tipFor(v,f))}">${fmtVal(v)}</span>${mark}</td>`;
+      if (neverSpawns(f) && isAvail(f)) return `<td${dl(col)}><span class="pct special" title="${esc(t('special.tip',{where:whereOf(f)}))}">${esc(tx('special.'+f.en, whereOf(f)))}</span></td>`;
+      if (v<=0) return `<td${dl(col)}><span class="pct zero" title="${esc(f.rain||f.weather==='rain' ? t('tip.needrain') : f.weather==='norain' ? t('tip.norain') : t('tip.unavail'))}">–</span>${mark}</td>`;
+      return `<td${dl(col)}><span class="pct" style="background:${heat(v,c.stops)}" title="${esc(tipFor(v,f))}">${fmtVal(v)}</span>${mark}</td>`;
     }).join('');
     const sub = esc(subOf(f));
     return `<tr class="${r.best>0?'':'off'}${isCaught(f)?' caught':''}" data-id="${f.id}" tabindex="0">
@@ -438,6 +472,46 @@ function render(){
   syncControls();
 }
 
+// ---- Uebersicht aller noch offenen Tiere (schnelles Abhaken) ----
+const periodLabel = () => {
+  const ms = [...S.months].sort((a,b)=>a-b);
+  return ms.length===12 ? t('sum.allmonths') : ms.length===1 ? LG.months[ms[0]] : t('sum.multi',{list:ms.map(m=>LG.monthsShort[m]).join(', ')});
+};
+function renderTodo(){
+  const q = fold(S.q.trim()), keep = {cat:S.cat, time:S.time, locs:S.locs, sizes:S.sizes};
+  let open = 0, availN = 0, html = '';
+  try {
+    for (const k of Object.keys(CATS)){
+      S.cat = k; S.time = mapTime('fish', k, keep.time); S.locs = new Set(); S.sizes = new Set();
+      const items = [];
+      for (const f of CATS[k].data){
+        if (untracked(f)) continue;
+        const done = S.caught[k].has(f.id);
+        if (done && !S.justCaught.has(k+':'+f.id)) continue;       // gerade abgehakte bleiben sichtbar, damit man sie zuruecknehmen kann
+        if (q && !hay(f).includes(q)) continue;
+        const r = rowInfo(f), ok = islandOk(f) && r.best>0;
+        if (S.todoAvail && !ok) continue;
+        items.push({f, ok, best:r.best, done});
+      }
+      items.sort((a,b)=> (b.ok-a.ok) || (a.ok ? b.best-a.best : 0) || nameOf(a.f).localeCompare(nameOf(b.f), LG.meta.locale));
+      const nOpen = items.filter(x=>!x.done).length; open += nOpen; availN += items.filter(x=>!x.done && x.ok).length;
+      if (!items.length) continue;
+      html += `<section class="todosec"><h2>${t('tab.'+k)} <small>${esc(t('todo.section',{n:nOpen}))}</small></h2><div class="tiles">` +
+        items.map(x=>{
+          const f = x.f, sub = subOf(f);
+          return `<button type="button" class="tile${x.ok?'':' off'}" data-k="${k}" data-id="${f.id}" aria-pressed="${x.done}" aria-label="${esc(t('chk.aria',{name:nameOf(f)}))}" title="${esc(x.ok ? t('todo.ok') : t('tip.unavail'))}">` +
+            `<span class="tc">✓</span><img src="${IMG[k][f.id]}" alt="" width="40" height="40" loading="lazy">` +
+            `<span class="tx"><span class="tn">${esc(nameOf(f))}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}</span>${x.ok ? '<i class="dot"></i>' : ''}</button>`;
+        }).join('') + '</div></section>';
+    }
+  } finally { S.cat = keep.cat; S.time = keep.time; S.locs = keep.locs; S.sizes = keep.sizes; }
+  if (!html) html = `<div class="empty"><div class="big">${q || S.todoAvail ? '🎣' : '🎉'}</div><div>${esc(q || S.todoAvail ? t('empty.default') : t('todo.done'))}</div></div>`;
+  $('todolist').innerHTML = html;
+  $('todoavail').checked = S.todoAvail;
+  $('sum').innerHTML = `${esc(t('todo.sum',{n:open, a:availN}))} · ${esc(periodLabel())} · ${t(S.hemi==='N'?'hemi.north':'hemi.south')}${S.rain ? ' · '+t('sum.rain') : ''}`;
+  syncControls();
+}
+
 // ---- Detail dialog ----
 function openDetail(id){
   const c = cat(), f = c.data.find(x=>x.id==id); if(!f) return;
@@ -457,7 +531,7 @@ function openDetail(id){
   if (neverSpawns(f)) html = `<div class="special-box"><b>${esc(t('special.title'))}</b><br>${t('special.body',{name:esc(nameOf(f)), where:esc(whereOf(f))})}</div>`;
   else for (const [k,cell] of Object.entries(cellsOf(f))){
     const col = c.cols.find(x=>x.k===k), a = cell[S.hemi==='N'?0:1], tot = normOn()?colTotals(k, (f.rain||f.weather==='rain') ? true : S.rain, sizeOk(f)?S.sizes:new Set()):null;
-    html += `<h3>${col.e} ${esc(t(c.pct?'hm.title.pct':'hm.title.weight',{col:colT(col), hemi:t(S.hemi==='N'?'hemi.north':'hemi.south')}))}</h3>
+    html += `<h3>${col.e ? col.e+' ' : ''}${esc(t(c.cols.length===1 ? 'hm.title.single' : c.pct?'hm.title.pct':'hm.title.weight',{col:colT(col), hemi:t(S.hemi==='N'?'hemi.north':'hemi.south')}))}</h3>
       <table class="hm"><thead><tr><th></th>${LG.monthsShort.map(m=>`<th>${esc(m)}</th>`).join('')}</tr></thead><tbody>` +
       c.slots.map((s,si)=>`<tr><th class="rl">${s.e} ${slotLabel(s)}</th>` + LG.monthsShort.map((m,mi)=>{
         const v = value(cell, [[si,1]], [mi], tot), on = S.months.has(mi) && sel.has(si);
@@ -504,7 +578,11 @@ function setLang(code){
 // ---- Events ----
 buildI18n();
 $('langs').addEventListener('click', e=>{ const b = e.target.closest('button[data-lang]'); if (b) setLang(b.dataset.lang); });
-$('tabs').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b && b.dataset.c!==S.cat) setCat(b.dataset.c); });
+$('tabs').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.c==='todo') showTodo();
+  else if (b.dataset.c!==S.cat || S.view==='todo') setCat(b.dataset.c);
+});
 $('hemi').addEventListener('click', e=>{
   const b = e.target.closest('button'); if(!b) return;
   S.hemi = b.dataset.h; localStorage.setItem('acnh-hemi', S.hemi); render();
@@ -577,12 +655,21 @@ $('dlg').addEventListener('click', e=>{
   const b = e.target.closest('.dchk');
   if (b){ toggleCaught(b.dataset.chk); b.setAttribute('aria-pressed', S.caught[S.cat].has(+b.dataset.chk)); render(); }
 });
+$('todoavail').onchange = e=>{ S.todoAvail = e.target.checked; render(); };
+$('todolist').addEventListener('click', e=>{
+  const b = e.target.closest('.tile'); if (!b) return;
+  const k = b.dataset.k, id = +b.dataset.id, set = S.caught[k], key = k+':'+id;
+  if (set.has(id)){ set.delete(id); S.justCaught.delete(key); } else { set.add(id); S.justCaught.add(key); }
+  saveCaught(); updateTabs(); render();
+  const again = [...document.querySelectorAll('#todolist .tile')].find(x=>x.dataset.k===k && +x.dataset.id===id);
+  if (again && document.activeElement===document.body) again.focus({preventScroll:true});
+});
 $('hidecaught').onchange = e=>{ S.hideCaught = e.target.checked; try{ localStorage.setItem('acnh-hidecaught', S.hideCaught?'1':'0'); }catch(err){} render(); };
 document.querySelector('footer').addEventListener('click', e=>{
   if (e.target.id!=='resetcaught') return;
   e.preventDefault();
   if (confirm(t('confirm.reset'))){
-    S.caught = {fish:new Set(), bugs:new Set(), sea:new Set()}; saveCaught(); updateTabs(); render();
+    S.caught = {fish:new Set(), bugs:new Set(), sea:new Set()}; S.justCaught = new Set(); saveCaught(); updateTabs(); render();
   }
 });
 render();
